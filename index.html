@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ms"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Rekod Komitmen</title>
+<style>
+:root{--bg:#f4f6f6;--card:#fff;--tx:#1b2b2b;--mu:#667;--pr:#0f766e;--ok:#15803d;--bd:#dde3e3}
+@media(prefers-color-scheme:dark){:root{--bg:#111818;--card:#1b2525;--tx:#e8f0f0;--mu:#9ab;--bd:#2c3a3a;--pr:#2dd4bf;--ok:#4ade80}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:auto;padding:14px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.top button{font-size:22px;background:none;border:0;color:var(--tx);padding:8px}
+h1{font-size:18px;margin:0;text-align:center;flex:1}
+.sum{background:var(--pr);color:#fff;border-radius:14px;padding:14px;margin:10px 0}
+@media(prefers-color-scheme:dark){.sum{color:#06201c}}
+.sum b{font-size:24px;display:block}
+.bar{height:8px;background:rgba(255,255,255,.35);border-radius:4px;margin-top:8px}.bar i{display:block;height:100%;background:#fff;border-radius:4px}
+.it{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:8px 0;display:flex;align-items:center;gap:10px}
+.it .i{flex:1}.it small{color:var(--mu)}.it.paid .n{text-decoration:line-through;color:var(--mu)}
+.chk{width:28px;height:28px;accent-color:var(--ok)}
+.del{background:none;border:0;color:var(--mu);font-size:18px}
+form{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;display:grid;gap:8px;margin-top:14px}
+input{font:inherit;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);width:100%}
+form button{padding:12px;border:0;border-radius:8px;background:var(--pr);color:#fff;font:inherit;font-weight:600}
+@media(prefers-color-scheme:dark){form button{color:#06201c}}
+.r{display:grid;grid-template-columns:1fr 1fr;gap:8px}.empty{color:var(--mu);text-align:center;padding:20px}
+.sy{display:flex;justify-content:space-between;align-items:center;color:var(--mu);margin-bottom:6px}.sy button{background:none;border:1px solid var(--bd);color:var(--tx);border-radius:8px;padding:6px 10px;font:inherit}
+</style></head><body><main>
+<div class="top"><button id="p">‹</button><h1 id="t"></h1><button id="n">›</button></div>
+<div class="sum"><small>Dah dibayar / Jumlah</small><b id="s"></b><div class="bar"><i id="b"></i></div></div>
+<div class="sy"><small id="st" hidden></small><button id="g" hidden></button><button id="ex">⬇ CSV</button><button id="bk">💾 Sandaran</button><button id="rs">⬆ Pulih</button><input id="fi" type="file" accept=".json" hidden></div>
+<div id="l"></div>
+<form id="f"><strong>Tambah komitmen</strong>
+<input id="nm" placeholder="Nama (cth: Pinjaman kereta)" required>
+<div class="r"><input id="am" type="number" step="0.01" min="0" placeholder="Jumlah (RM)" required><input id="dd" type="number" min="1" max="31" placeholder="Tarikh akhir (1-31)"></div>
+<button>Tambah</button></form></main>
+<script>
+const K='komitmen-v1',S='komitmen-sync';let D,C={};
+try{D=JSON.parse(localStorage.getItem(K))}catch(e){}try{C=JSON.parse(localStorage.getItem(S))||{}}catch(e){}
+D=D||{items:[],paid:{},ts:0};D.ts=D.ts||0;
+let d=new Date(),y=d.getFullYear(),m=d.getMonth();
+const $=i=>document.getElementById(i),st=t=>$('st').textContent=t,
+persist=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}},
+save=()=>{D.ts=Date.now();persist();if(C.u)push()},
+rm=v=>'RM '+v.toLocaleString('ms-MY',{minimumFractionDigits:2,maximumFractionDigits:2}),
+esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function sync(){if(!C.u){st('Belum disambung ke Sheet');return}st('Menyegerak…');
+try{const r=await(await fetch(C.u+'?k='+encodeURIComponent(C.k||''))).json();
+if(r.error){st('Kod salah');return}
+if((r.ts||0)>D.ts){D=r;persist();draw();st('✓ Dikemas kini dari Sheet')}
+else if(D.ts>(r.ts||0))await push();else st('✓ Disegerakkan')}catch(e){st('Offline – akan segerak nanti')}}
+async function push(){st('Menyimpan…');try{const r=await(await fetch(C.u,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({k:C.k,data:D})})).json();st(r.error?'Kod salah':'✓ Disimpan ke Sheet')}catch(e){st('Offline – akan segerak nanti')}}
+$('g').onclick=()=>{const u=prompt('Tampal URL Web App Google:',C.u||'');if(u===null)return;const k=prompt('Kod rahsia (sama dengan dalam skrip):',C.k||'');C={u:u.trim(),k:(k||'').trim()};localStorage.setItem(S,JSON.stringify(C));sync()};
+addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+function draw(){const key=y+'-'+(m+1),P=D.paid[key]||{};
+$('t').textContent=new Date(y,m).toLocaleDateString('ms-MY',{month:'long',year:'numeric'});
+const tot=D.items.reduce((a,x)=>a+x.amt,0),pd=D.items.filter(x=>P[x.id]).reduce((a,x)=>a+x.amt,0);
+$('s').textContent=rm(pd)+' / '+rm(tot);$('b').style.width=(tot?pd/tot*100:0)+'%';
+$('l').innerHTML=D.items.length?D.items.map(x=>`<div class="it ${P[x.id]?'paid':''}"><input class="chk" type="checkbox" data-c="${x.id}" ${P[x.id]?'checked':''}><div class="i"><div class="n">${esc(x.name)}</div><small>${rm(x.amt)}${x.due?' · setiap '+x.due+'hb':''}${P[x.id]?' · bayar '+P[x.id]:''}</small></div><button class="del" data-d="${x.id}">✕</button></div>`).join(''):'<div class="empty">Belum ada komitmen. Tambah di bawah.</div>'}
+$('l').onclick=e=>{const c=e.target.dataset.c,x=e.target.dataset.d,key=y+'-'+(m+1);
+if(c){D.paid[key]=D.paid[key]||{};if(e.target.checked)D.paid[key][c]=new Date().toLocaleDateString('ms-MY');else delete D.paid[key][c];save();draw()}
+if(x&&confirm('Padam komitmen ini?')){D.items=D.items.filter(i=>i.id!=x);save();draw()}};
+$('f').onsubmit=e=>{e.preventDefault();D.items.push({id:Date.now(),name:$('nm').value.trim(),amt:+$('am').value,due:+$('dd').value||0});save();e.target.reset();draw()};
+$('p').onclick=()=>{m--;if(m<0){m=11;y--}draw()};$('n').onclick=()=>{m++;if(m>11){m=0;y++}draw()};
+function dl(n,t,ty){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:ty}));a.download=n;a.click()}
+$('ex').onclick=()=>{const ks=new Set(Object.keys(D.paid));ks.add(y+'-'+(m+1));let c='bulan,nama,jumlah,tarikh_akhir,status,tarikh_bayar\n';[...ks].sort().forEach(k=>D.items.forEach(x=>{const p=(D.paid[k]||{})[x.id];c+=[k,'"'+x.name.replace(/"/g,'""')+'"',x.amt,x.due||'',p?'Dah bayar':'Belum',p||''].join(',')+'\n'}));dl('rekod-komitmen.csv','\ufeff'+c,'text/csv')};
+$('bk').onclick=()=>dl('sandaran-komitmen.json',JSON.stringify(D),'application/json');
+$('rs').onclick=()=>$('fi').click();
+$('fi').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);if(!Array.isArray(o.items))throw 0;if(confirm('Ganti data sekarang dengan sandaran ini?')){D=o;D.ts=Date.now();persist();draw()}}catch(x){alert('Fail tidak sah')}})};
+draw();sync();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
